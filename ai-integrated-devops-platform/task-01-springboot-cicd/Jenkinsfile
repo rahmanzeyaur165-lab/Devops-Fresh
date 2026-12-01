@@ -53,13 +53,13 @@ pipeline {
             }
         }
 
-        stage('Validate Dockerfile') {
-            steps {
-                dir('ai-integrated-devops-platform/task-01-springboot-cicd') {
-                    bat 'docker build --check .'
-                }
-            }
-        }
+       stage('Validate Dockerfile') {
+           steps {
+               dir('ai-integrated-devops-platform/task-01-springboot-cicd') {
+                 bat 'docker build -t incident-management:validation .'
+               }
+           }
+       }
 
         stage('Validate Kubernetes Manifests') {
             steps {
