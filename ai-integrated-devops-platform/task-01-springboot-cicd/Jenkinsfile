@@ -1,3 +1,4 @@
+
 pipeline {
     agent any
 
@@ -13,20 +14,68 @@ pipeline {
             }
         }
 
-        stage('Build and Test') {
+        stage('Validate Project Configuration') {
             steps {
                 dir('ai-integrated-devops-platform/task-01-springboot-cicd') {
-                    bat 'mvnw.cmd clean package'
+                    bat '''
+                        if not exist pom.xml exit /b 1
+                        if not exist Dockerfile exit /b 1
+                        if not exist src exit /b 1
+                        call mvnw.cmd -B validate
+                    '''
                 }
             }
         }
-         stage('Test Docker Connection') {
-            steps {    
+
+        stage('Validate Maven Dependencies') {
+            steps {
+                dir('ai-integrated-devops-platform/task-01-springboot-cicd') {
+                    bat 'call mvnw.cmd -B dependency:tree'
+                }
+            }
+        }
+
+        stage('Build and Test') {
+            steps {
+                dir('ai-integrated-devops-platform/task-01-springboot-cicd') {
+                    bat 'call mvnw.cmd -B clean verify'
+                }
+            }
+        }
+
+        stage('Test Docker Connection') {
+            steps {
                 bat '''
                     docker context show
                     docker ps
                     docker version
                 '''
+            }
+        }
+
+        stage('Validate Dockerfile') {
+            steps {
+                dir('ai-integrated-devops-platform/task-01-springboot-cicd') {
+                    bat 'docker build --check .'
+                }
+            }
+        }
+
+        stage('Validate Kubernetes Manifests') {
+            steps {
+                bat '''
+                    "C:\\Program Files\\kubectl\\kubectl.exe" --kubeconfig="C:\\Windows\\System32\\config\\systemprofile\\.kube\\config" apply --dry-run=client -f "task-03-kubernetes-ha\\deployment.yaml"
+
+                    "C:\\Program Files\\kubectl\\kubectl.exe" --kubeconfig="C:\\Windows\\System32\\config\\systemprofile\\.kube\\config" apply --dry-run=client -f "task-03-kubernetes-ha\\service.yaml"
+
+                    "C:\\Program Files\\kubectl\\kubectl.exe" --kubeconfig="C:\\Windows\\System32\\config\\systemprofile\\.kube\\config" apply --dry-run=client -f "task-03-kubernetes-ha\\hpa.yaml"
+                '''
+            }
+        }
+
+        stage('Verify Kubernetes Access') {
+            steps {
+                bat '"C:\\Program Files\\kubectl\\kubectl.exe" --kubeconfig="C:\\Windows\\System32\\config\\systemprofile\\.kube\\config" get nodes'
             }
         }
 
@@ -49,12 +98,6 @@ pipeline {
                     bat 'docker push %IMAGE_NAME%:%IMAGE_TAG%'
                     bat 'docker logout'
                 }
-            }
-        }
-
-        stage('Verify Kubernetes Access') {
-            steps {
-                bat '"C:\\Program Files\\kubectl\\kubectl.exe" --kubeconfig="C:\\Windows\\System32\\config\\systemprofile\\.kube\\config" get nodes'
             }
         }
 
