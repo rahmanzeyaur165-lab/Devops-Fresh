@@ -14,6 +14,16 @@ pipeline {
             }
         }
 
+        // TEMPORARY TEST - REMOVE AFTER WSL VERIFICATION
+        stage('Test WSL Access') {
+            steps {
+                bat '''
+                    wsl.exe -l -q
+                    wsl.exe -d Ubuntu -- whoami
+                '''
+            }
+        }
+
         stage('Validate Project Configuration') {
             steps {
                 dir('ai-integrated-devops-platform/task-01-springboot-cicd') {
@@ -53,13 +63,13 @@ pipeline {
             }
         }
 
-       stage('Validate Dockerfile') {
-           steps {
-               dir('ai-integrated-devops-platform/task-01-springboot-cicd') {
-                 bat 'docker build -t incident-management:validation .'
-               }
-           }
-       }
+        stage('Validate Dockerfile') {
+            steps {
+                dir('ai-integrated-devops-platform/task-01-springboot-cicd') {
+                    bat 'docker build -t incident-management:validation .'
+                }
+            }
+        }
 
         stage('Validate Kubernetes Manifests') {
             steps {
