@@ -1,3 +1,4 @@
+
 pipeline {
     agent any
 
@@ -22,9 +23,11 @@ pipeline {
     }
 
     stages {
+
         stage('Checkout') {
             steps {
                 checkout scm
+
                 stash name: 'source',
                       includes: '**/*',
                       excludes: '.git/**'
@@ -32,9 +35,13 @@ pipeline {
         }
 
         stage('Ansible Infrastructure Configuration') {
-            agent { label 'wsl-ubuntu' }
+            agent {
+                label 'wsl-ubuntu'
+            }
+
             steps {
                 unstash 'source'
+
                 dir('ansible-server-automation') {
                     sh '''
                         ansible --version
@@ -82,7 +89,7 @@ pipeline {
         stage('Validate Dockerfile') {
             steps {
                 dir('ai-integrated-devops-platform/task-01-springboot-cicd') {
-                    bat 'docker build --check .'
+                    bat 'docker build -t incident-management:validation .'
                 }
             }
         }
@@ -115,11 +122,13 @@ pipeline {
 
         stage('Push Docker Image') {
             steps {
-                withCredentials([usernamePassword(
-                    credentialsId: 'dockerhub-creds',
-                    usernameVariable: 'DOCKER_USER',
-                    passwordVariable: 'DOCKER_PASS'
-                )]) {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-creds',
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_PASS'
+                    )
+                ]) {
                     bat '''
                         @echo %DOCKER_PASS% | docker login -u %DOCKER_USER% --password-stdin
                         docker push %IMAGE_NAME%:%IMAGE_TAG%
@@ -132,6 +141,7 @@ pipeline {
         stage('Deploy with Automatic Rollback') {
             steps {
                 script {
+
                     def previousImage = bat(
                         returnStdout: true,
                         script: '''
@@ -151,6 +161,7 @@ pipeline {
                     echo "New image: ${deploymentImage}"
 
                     try {
+
                         bat """
                             "%KUBECTL%" --kubeconfig="%KUBECONFIG%" set image deployment/incident-management incident-management=${deploymentImage}
                         """
@@ -170,6 +181,7 @@ pipeline {
                         echo 'Deployment and health checks successful.'
 
                     } catch (deploymentError) {
+
                         echo 'NEW DEPLOYMENT FAILED!'
                         echo "Starting automatic rollback to: ${previousImage}"
 
@@ -186,6 +198,7 @@ pipeline {
                         '''
 
                         echo 'AUTOMATIC ROLLBACK SUCCESSFUL.'
+
                         error('New deployment failed. Previous working version has been restored.')
                     }
                 }
