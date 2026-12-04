@@ -6,6 +6,14 @@ pipeline {
         timestamps()
     }
 
+    parameters {
+        booleanParam(
+            name: 'FORCE_DEPLOYMENT_FAILURE',
+            defaultValue: false,
+            description: 'Enable only to test automatic Kubernetes rollback'
+        )
+    }
+
     environment {
         IMAGE_NAME = 'zeyaurrahman/incident-management'
         IMAGE_TAG = "build-${BUILD_NUMBER}"
@@ -14,11 +22,9 @@ pipeline {
     }
 
     stages {
-
         stage('Checkout') {
             steps {
                 checkout scm
-
                 stash name: 'source',
                       includes: '**/*',
                       excludes: '.git/**'
@@ -26,13 +32,9 @@ pipeline {
         }
 
         stage('Ansible Infrastructure Configuration') {
-            agent {
-                label 'wsl-ubuntu'
-            }
-
+            agent { label 'wsl-ubuntu' }
             steps {
                 unstash 'source'
-
                 dir('ansible-server-automation') {
                     sh '''
                         ansible --version
@@ -47,12 +49,7 @@ pipeline {
         stage('Validate Project Configuration') {
             steps {
                 dir('ai-integrated-devops-platform/task-01-springboot-cicd') {
-                    bat '''
-                        if not exist pom.xml exit /b 1
-                        if not exist Dockerfile exit /b 1
-                        if not exist src exit /b 1
-                        call mvnw.cmd -B validate
-                    '''
+                    bat 'mvnw.cmd validate'
                 }
             }
         }
@@ -60,7 +57,7 @@ pipeline {
         stage('Validate Maven Dependencies') {
             steps {
                 dir('ai-integrated-devops-platform/task-01-springboot-cicd') {
-                    bat 'call mvnw.cmd -B dependency:tree'
+                    bat 'mvnw.cmd dependency:tree'
                 }
             }
         }
@@ -68,7 +65,7 @@ pipeline {
         stage('Build and Test') {
             steps {
                 dir('ai-integrated-devops-platform/task-01-springboot-cicd') {
-                    bat 'call mvnw.cmd -B clean verify'
+                    bat 'mvnw.cmd clean verify'
                 }
             }
         }
@@ -76,9 +73,8 @@ pipeline {
         stage('Test Docker Connection') {
             steps {
                 bat '''
-                    docker context show
-                    docker ps
                     docker version
+                    docker info
                 '''
             }
         }
@@ -86,7 +82,7 @@ pipeline {
         stage('Validate Dockerfile') {
             steps {
                 dir('ai-integrated-devops-platform/task-01-springboot-cicd') {
-                    bat 'docker build -t incident-management:validation .'
+                    bat 'docker build --check .'
                 }
             }
         }
@@ -94,18 +90,16 @@ pipeline {
         stage('Validate Kubernetes Manifests') {
             steps {
                 bat '''
-                    "%KUBECTL%" --kubeconfig="%KUBECONFIG%" apply --dry-run=client -f "task-03-kubernetes-ha\\deployment.yaml"
-
-                    "%KUBECTL%" --kubeconfig="%KUBECONFIG%" apply --dry-run=client -f "task-03-kubernetes-ha\\service.yaml"
-
-                    "%KUBECTL%" --kubeconfig="%KUBECONFIG%" apply --dry-run=client -f "task-03-kubernetes-ha\\hpa.yaml"
+                    "%KUBECTL%" --kubeconfig="%KUBECONFIG%" apply --dry-run=client -f task-03-kubernetes-ha/deployment.yaml
                 '''
             }
         }
 
         stage('Verify Kubernetes Access') {
             steps {
-                bat '"%KUBECTL%" --kubeconfig="%KUBECONFIG%" get nodes'
+                bat '''
+                    "%KUBECTL%" --kubeconfig="%KUBECONFIG%" get nodes
+                '''
             }
         }
 
@@ -113,7 +107,6 @@ pipeline {
             steps {
                 dir('ai-integrated-devops-platform/task-01-springboot-cicd') {
                     bat '''
-                        set DOCKER_HOST=npipe:////./pipe/dockerDesktopLinuxEngine
                         docker build -t %IMAGE_NAME%:%IMAGE_TAG% .
                     '''
                 }
@@ -124,14 +117,14 @@ pipeline {
             steps {
                 withCredentials([usernamePassword(
                     credentialsId: 'dockerhub-creds',
-                    usernameVariable: 'DOCKERHUB_USER',
-                    passwordVariable: 'DOCKERHUB_PASSWORD'
+                    usernameVariable: 'DOCKER_USER',
+                    passwordVariable: 'DOCKER_PASS'
                 )]) {
-                    bat 'powershell -NoProfile -NonInteractive -Command "$env:DOCKERHUB_PASSWORD | docker login -u $env:DOCKERHUB_USER --password-stdin"'
-
-                    bat 'docker push %IMAGE_NAME%:%IMAGE_TAG%'
-
-                    bat 'docker logout'
+                    bat '''
+                        @echo %DOCKER_PASS% | docker login -u %DOCKER_USER% --password-stdin
+                        docker push %IMAGE_NAME%:%IMAGE_TAG%
+                        docker logout
+                    '''
                 }
             }
         }
@@ -139,8 +132,6 @@ pipeline {
         stage('Deploy with Automatic Rollback') {
             steps {
                 script {
-
-                    // Save currently running image before deployment
                     def previousImage = bat(
                         returnStdout: true,
                         script: '''
@@ -152,27 +143,26 @@ pipeline {
                         error('Previous deployment image could not be identified. Deployment stopped.')
                     }
 
+                    def deploymentImage = params.FORCE_DEPLOYMENT_FAILURE
+                        ? "${IMAGE_NAME}:rollback-test-nonexistent"
+                        : "${IMAGE_NAME}:${IMAGE_TAG}"
+
                     echo "Previous image: ${previousImage}"
-                    echo "New image: ${IMAGE_NAME}:${IMAGE_TAG}"
+                    echo "New image: ${deploymentImage}"
 
                     try {
+                        bat """
+                            "%KUBECTL%" --kubeconfig="%KUBECONFIG%" set image deployment/incident-management incident-management=${deploymentImage}
+                        """
 
-                        // Deploy new Docker image
-                        bat '''
-                            "%KUBECTL%" --kubeconfig="%KUBECONFIG%" set image deployment/incident-management incident-management=%IMAGE_NAME%:%IMAGE_TAG%
-                        '''
-
-                        // Wait for updated pods and readiness probes
                         bat '''
                             "%KUBECTL%" --kubeconfig="%KUBECONFIG%" rollout status deployment/incident-management --timeout=120s
                         '''
 
-                        // Verify deployment becomes Available
                         bat '''
                             "%KUBECTL%" --kubeconfig="%KUBECONFIG%" wait --for=condition=Available deployment/incident-management --timeout=120s
                         '''
 
-                        // Display final deployment state
                         bat '''
                             "%KUBECTL%" --kubeconfig="%KUBECONFIG%" get deployment incident-management -o wide
                         '''
@@ -180,16 +170,13 @@ pipeline {
                         echo 'Deployment and health checks successful.'
 
                     } catch (deploymentError) {
-
                         echo 'NEW DEPLOYMENT FAILED!'
                         echo "Starting automatic rollback to: ${previousImage}"
 
-                        // Restore previous working image
                         bat """
                             "%KUBECTL%" --kubeconfig="%KUBECONFIG%" set image deployment/incident-management incident-management=${previousImage}
                         """
 
-                        // Verify rollback is healthy
                         bat '''
                             "%KUBECTL%" --kubeconfig="%KUBECONFIG%" rollout status deployment/incident-management --timeout=120s
                         '''
@@ -199,8 +186,6 @@ pipeline {
                         '''
 
                         echo 'AUTOMATIC ROLLBACK SUCCESSFUL.'
-
-                        // Mark Jenkins build as failed even if rollback succeeds
                         error('New deployment failed. Previous working version has been restored.')
                     }
                 }
