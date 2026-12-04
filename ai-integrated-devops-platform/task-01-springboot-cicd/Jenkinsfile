@@ -14,13 +14,21 @@ pipeline {
             }
         }
 
-        // TEMPORARY TEST - REMOVE AFTER WSL VERIFICATION
-        stage('Test WSL Access') {
+        stage('Ansible Infrastructure Configuration') {
+            agent {
+                label 'wsl-ubuntu'
+            }
             steps {
-                bat '''
-                    wsl.exe -l -q
-                    wsl.exe -d Ubuntu -- whoami
-                '''
+                checkout scm
+
+                dir('ansible-server-automation') {
+                    sh '''
+                        ansible --version
+                        ansible -i inventory/hosts.ini server1 -m ping
+                        ansible-playbook -i inventory/hosts.ini playbooks/server_setup.yml
+                        ansible-playbook -i inventory/hosts.ini playbooks/service_setup.yml
+                    '''
+                }
             }
         }
 
