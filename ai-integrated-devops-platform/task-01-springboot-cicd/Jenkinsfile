@@ -2,6 +2,10 @@
 pipeline {
     agent any
 
+    options {
+        skipDefaultCheckout(true)
+    }
+
     environment {
         IMAGE_NAME = 'zeyaurrahman/incident-management'
         IMAGE_TAG = 'v1'
@@ -11,6 +15,9 @@ pipeline {
         stage('Checkout') {
             steps {
                 checkout scm
+                stash name: 'source',
+                      includes: '**/*',
+                      excludes: '.git/**'
             }
         }
 
@@ -19,7 +26,7 @@ pipeline {
                 label 'wsl-ubuntu'
             }
             steps {
-                checkout scm
+                unstash 'source'
 
                 dir('ansible-server-automation') {
                     sh '''
@@ -122,6 +129,7 @@ pipeline {
         stage('Deploy to Kubernetes') {
             steps {
                 bat '"C:\\Program Files\\kubectl\\kubectl.exe" --kubeconfig="C:\\Windows\\System32\\config\\systemprofile\\.kube\\config" set image deployment/incident-management incident-management=%IMAGE_NAME%:%IMAGE_TAG%'
+
                 bat '"C:\\Program Files\\kubectl\\kubectl.exe" --kubeconfig="C:\\Windows\\System32\\config\\systemprofile\\.kube\\config" rollout status deployment/incident-management --timeout=120s'
             }
         }
