@@ -205,4 +205,59 @@ pipeline {
             }
         }
     }
+
+    post {
+        always {
+            script {
+                try {
+                    node('wsl-ubuntu') {
+
+                        unstash 'source'
+
+                        dir('ai-integrated-devops-platform/task-06-ai-jenkins-log-analysis') {
+
+                            withCredentials([
+                                usernamePassword(
+                                    credentialsId: 'jenkins-api-token',
+                                    usernameVariable: 'JENKINS_API_USER',
+                                    passwordVariable: 'JENKINS_API_TOKEN'
+                                )
+                            ]) {
+
+                                sh '''
+                                    set +x
+
+                                    mkdir -p logs reports
+
+                                    echo "Downloading Jenkins console log..."
+
+                                    curl --fail --silent --show-error \
+                                      --user "$JENKINS_API_USER:$JENKINS_API_TOKEN" \
+                                      "http://172.19.192.1:8080/job/${JOB_NAME}/${BUILD_NUMBER}/consoleText" \
+                                      --output "logs/build-${BUILD_NUMBER}.log"
+
+                                    echo "Running AI-based log analysis..."
+
+                                    ~/ai-log-analyzer-venv/bin/python \
+                                      src/log_analyzer.py \
+                                      --log "logs/build-${BUILD_NUMBER}.log" \
+                                      --report "reports/build-${BUILD_NUMBER}-analysis.md"
+
+                                    echo "AI log analysis completed."
+                                '''
+                            }
+
+                            archiveArtifacts(
+                                artifacts: 'reports/build-*-analysis.md',
+                                fingerprint: true
+                            )
+                        }
+                    }
+
+                } catch (analysisError) {
+                    echo "AI log analysis could not be completed: ${analysisError}"
+                }
+            }
+        }
+    }
 }
