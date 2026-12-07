@@ -1,363 +1,259 @@
+# AI-Based Jenkins Log Analysis
 
+## Project Overview
 
-\# AI-Based Jenkins Log Analysis
+This project implements an AI-based Jenkins log analysis system that automatically analyzes Jenkins build logs, identifies recurring failures, categorizes errors, suggests possible root causes, and recommends corrective actions.
 
+The system is integrated into the Jenkins CI/CD pipeline of the Smart Incident Management Platform.
 
+After a Jenkins build completes, the pipeline retrieves its console log, runs the Python-based AI analyzer, generates a Markdown report, and archives the report as a Jenkins build artifact.
 
-\## Project Overview
+## Objectives
 
+- Automatically analyze Jenkins build logs.
+- Identify and categorize recurring failures.
+- Detect similar error messages using machine learning.
+- Suggest possible root causes.
+- Recommend corrective actions.
+- Generate readable Markdown reports.
+- Integrate automated analysis into the Jenkins CI/CD pipeline.
 
-
-This project implements an AI-assisted Jenkins log analysis system for identifying recurring build failures, suggesting possible root causes, and recommending corrective actions.
-
-
-
-It uses Python, Regular Expressions, TF-IDF Vectorization, and Cosine Similarity to analyze Jenkins console logs and generate Markdown reports.
-
-
-
-\## Objectives
-
-
-
-\- Analyze Jenkins build console logs.
-
-\- Identify recurring failures.
-
-\- Classify common DevOps errors.
-
-\- Determine possible root causes.
-
-\- Recommend corrective actions.
-
-\- Compare error messages using machine learning.
-
-\- Generate readable Markdown reports.
-
-
-
-\## Technology Stack
-
-
+## Technology Stack
 
 | Technology | Purpose |
-
 |---|---|
-
-| Python 3.13 | Main programming language |
-
-| Scikit-learn | Machine learning and text similarity |
-
-| TF-IDF | Convert error messages into numerical vectors |
-
+| Python | Log analysis |
+| scikit-learn | Machine learning and similarity analysis |
+| TF-IDF | Convert error messages into numerical features |
 | Cosine Similarity | Compare error messages |
+| Jenkins | CI/CD automation |
+| Docker | Container image creation |
+| Kubernetes | Application deployment |
+| Git and GitHub | Source code management |
+| Markdown | Analysis reports |
 
-| Regular Expressions | Detect and classify failures |
-
-| PowerShell | Local execution environment |
-
-| Jenkins | CI/CD build log source |
-
-
-
-\## Project Structure
-
-
+## Project Structure
 
 ```text
-
 task-06-ai-jenkins-log-analysis/
-
 │
-
-├── logs/
-
-│   ├── sample-jenkins-build.log
-
-│   ├── build-30.log
-
-│   └── build-31.log
-
-│
-
-├── reports/
-
-│   ├── analysis-report.md
-
-│   ├── build-30-analysis.md
-
-│   └── build-31-analysis.md
-
-│
-
 ├── src/
-
-│   └── log\_analyzer.py
-
+│   └── log_analyzer.py
 │
-
+├── logs/
+│   └── sample-jenkins-build.log
+│
+├── reports/
+│   ├── analysis-report.md
+│   ├── build-30-analysis.md
+│   ├── build-31-analysis.md
+│   └── build-32-analysis.md
+│
+├── .gitignore
 ├── requirements.txt
-
 └── README.md
-
 ```
 
+Note: The `.venv` directory and downloaded Jenkins build logs are excluded from Git using `.gitignore`.
 
+## Supported Failure Categories
 
-\## Failure Categories
+The analyzer identifies the following failure categories:
 
+1. Maven Test Failure
+2. Docker Authentication Failure
+3. Kubernetes Deployment Rollback
+4. Kubernetes Deployment Failure
+5. Build Compilation Failure
+6. Network Failure
+7. Unknown Failure
 
+## How AI Log Analysis Works
 
-The analyzer currently supports:
+### 1. Log Collection
 
+The system retrieves Jenkins console output through the Jenkins REST endpoint.
 
+### 2. Failure Detection
 
-1\. Maven Test Failure
+Python regular expressions identify error and failure messages in the logs.
 
-2\. Docker Authentication Failure
+### 3. Failure Categorization
 
-3\. Kubernetes Deployment Rollback
+Detected errors are grouped into predefined failure categories.
 
-4\. Kubernetes Deployment Failure
+### 4. Similarity Analysis
 
-5\. Build Compilation Failure
+The system uses TF-IDF vectorization and cosine similarity to compare error messages and identify similar patterns.
 
-6\. Network Failure
+### 5. Root Cause Analysis
 
-7\. Unknown Failure
+For recognized failure categories, the analyzer provides possible root causes and recommended corrective actions.
 
+### 6. Report Generation
 
+The analyzer generates a Markdown report containing:
 
-For every detected category, the system provides:
+- Total log lines
+- Failure message count
+- Failure categories
+- Recurrence counts
+- Possible root causes
+- Recommended corrective actions
+- Example error messages
+- Similarity analysis
 
-\- Possible root cause
+## Installation
 
-\- Recommended corrective action
+### Prerequisites
 
-\- Example error messages
+- Python 3
+- pip
+- Jenkins
+- Git
 
-\- Number of recurrences
+### Install Dependencies
 
-
-
-\## Machine Learning Approach
-
-
-
-\### TF-IDF
-
-
-
-TF-IDF converts text error messages into numerical vectors based on their term importance.
-
-
-
-\### Cosine Similarity
-
-
-
-Cosine Similarity compares error messages and identifies how similar they are.
-
-
-
-This helps identify repeated or related Jenkins failures.
-
-
-
-\## Installation
-
-
-
-\### 1. Create a virtual environment
-
-
-
-```powershell
-
-python -m venv .venv
-
-```
-
-
-
-\### 2. Activate the environment
-
-
-
-```powershell
-
-.\\.venv\\Scripts\\Activate.ps1
-
-```
-
-
-
-\### 3. Install dependencies
-
-
-
-```powershell
-
+```bash
 pip install -r requirements.txt
-
 ```
 
+## Run the Analyzer
 
+### Analyze Sample Jenkins Log
 
-\## Usage
-
-
-
-Run the analyzer against a Jenkins console log:
-
-
-
-```powershell
-
-python .\\src\\log\_analyzer.py --log .\\logs\\sample-jenkins-build.log --report .\\reports\\analysis-report.md
-
+```bash
+python src/log_analyzer.py --log logs/sample-jenkins-build.log --report reports/analysis-report.md
 ```
 
+### Analyze Build #30
 
-
-Analyze Build #30:
-
-
-
-```powershell
-
-python .\\src\\log\_analyzer.py --log .\\logs\\build-30.log --report .\\reports\\build-30-analysis.md
-
+```bash
+python src/log_analyzer.py --log logs/build-30.log --report reports/build-30-analysis.md
 ```
 
+### Analyze Build #31
 
-
-Analyze Build #31:
-
-
-
-```powershell
-
-python .\\src\\log\_analyzer.py --log .\\logs\\build-31.log --report .\\reports\\build-31-analysis.md
-
+```bash
+python src/log_analyzer.py --log logs/build-31.log --report reports/build-31-analysis.md
 ```
 
+The Jenkins integration automatically generates reports for new builds.
 
+## Jenkins CI/CD Integration
 
-\## Validation Results
+The AI analyzer is integrated into the `Incident-Management-CI-CD` Jenkins pipeline.
 
+After the main pipeline completes:
 
+1. Jenkins switches to the WSL Ubuntu agent.
+2. The pipeline retrieves the current build's console log.
+3. Jenkins authenticates using the `jenkins-api-token` credential.
+4. The Python analyzer processes the downloaded log.
+5. A build-specific Markdown report is generated.
+6. Jenkins archives the report as a build artifact.
 
-\### Jenkins Build #30
+### Jenkins Configuration
 
+The integration uses:
 
+- Jenkins credential ID: `jenkins-api-token`
+- Docker Hub credential ID: `dockerhub-creds`
+- WSL agent label: `wsl-ubuntu`
+- Python virtual environment: `~/ai-log-analyzer-venv`
 
-Build #30 was used to validate a deliberately failed Kubernetes deployment and its rollback behavior.
+Credentials and access tokens are stored securely in Jenkins and are not included in the source code.
 
+## Validation Results
 
+### Local Sample Log Analysis
 
-Detected messages:
+The sample log was successfully analyzed.
 
+- Total failures detected: 6
+- Maven Test Failure: 2
+- Docker Authentication Failure: 2
+- Kubernetes Deployment Failure: 2
+- Average similarity: 0.24
 
+### Build #30 Analysis
 
-| Category | Count |
+Build #30 included a deployment failure and automatic Kubernetes rollback.
 
-|---|---:|
+- Total failures detected: 5
+- Docker Authentication Failure: 2
+- Kubernetes Deployment Rollback: 2
+- Kubernetes Deployment Failure: 1
+- Average similarity: 0.13
 
-| Docker Authentication Failure | 2 |
+The report identified deployment rollback and Docker authentication errors.
 
-| Kubernetes Deployment Rollback | 2 |
+### Build #31 Analysis
 
-| Kubernetes Deployment Failure | 1 |
+- Total failures detected: 2
+- Docker Authentication Failure: 2
+- Average similarity: 0.11
 
-| Total | 5 |
+The pipeline completed successfully despite the detected authentication retry errors.
 
+### Build #32 — Jenkins AI Integration Validation
 
+The AI log analysis integration was successfully tested through the `Incident-Management-CI-CD` Jenkins pipeline.
 
-The analyzer identified the deployment failure and rollback messages.
+| Validation Item | Result |
+|---|---|
+| Jenkins Build | #32 |
+| Pipeline Status | SUCCESS |
+| Console Log Retrieval | Successful |
+| Total Log Lines | 729 |
+| Failure Messages Detected | 2 |
+| Failure Category | Docker Authentication Failure |
+| Average Error Similarity | 0.11 |
+| Markdown Report Generation | Successful |
+| Artifact Archiving | Successful |
 
+**Detected Docker errors:**
 
+- `unauthorized: incorrect username or password`
+- `insufficient_scope: authorization failed`
 
-\### Jenkins Build #31
+**Possible root cause:**
 
+Docker Hub rejected the supplied credentials or the repository permissions were insufficient.
 
+**Recommended corrective action:**
 
-Build #31 completed successfully.
+Verify the Jenkins `dockerhub-creds` username and access token. Ensure that the token has Read & Write permissions for the Docker Hub repository.
 
+**Generated report:**
 
+`reports/build-32-analysis.md`
 
-The analyzer detected two historical Docker authentication error messages from earlier retries. These messages did not indicate that the final Jenkins build had failed.
+The report was successfully archived in Jenkins Build #32.
 
+## Limitations
 
+- Root-cause analysis currently uses predefined failure patterns.
+- Similarity analysis compares error messages but does not independently prove their root causes.
+- Unknown errors are categorized as Unknown Failure.
+- Recommendations must be validated against the actual Jenkins console output and application evidence.
 
-Jenkins Build #31 successfully deployed the application.
+## Future Improvements
 
+- Integrate a Large Language Model (LLM) for deeper root-cause analysis.
+- Add more failure categories and patterns.
+- Maintain historical failure trends.
+- Generate automated notifications for critical failures.
+- Improve recommendations using historical build data.
 
+## Final Outcome
 
-\## Reports
+The project successfully demonstrates AI-assisted Jenkins log analysis integrated into a real CI/CD pipeline.
 
+The system can retrieve Jenkins logs, detect and categorize failures, compare error messages, suggest possible root causes, recommend corrective actions, generate Markdown reports, and archive those reports in Jenkins.
 
+**Task 6: AI-Based Jenkins Log Analysis — Implemented and successfully validated with Jenkins Build #32.**
 
-Generated reports are stored in the `reports/` directory in Markdown format.
+---
 
-
-
-Reports include:
-
-\- Build log summary
-
-\- Failure categories
-
-\- Recurrence counts
-
-\- Possible root causes
-
-\- Recommended corrective actions
-
-\- Similarity analysis
-
-
-
-\## Current Limitations
-
-
-
-\- Jenkins console logs are currently downloaded manually.
-
-\- Analysis is currently started manually through the Python CLI.
-
-\- Root causes are rule-based suggestions, not guaranteed diagnoses.
-
-\- Historical error messages may appear in successful builds.
-
-\- TF-IDF and cosine similarity measure text similarity; they do not independently prove a shared root cause.
-
-
-
-\## Future Improvements
-
-
-
-\- Integrate automatic log collection with Jenkins.
-
-\- Run log analysis automatically after every build.
-
-\- Publish analysis reports as Jenkins build artifacts.
-
-\- Add more failure patterns.
-
-\- Introduce historical failure tracking and trend analysis.
-
-\- Improve recommendations using verified build outcomes.
-
-
-
-\## Conclusion
-
-
-
-This project demonstrates an AI-assisted DevOps log analysis workflow that identifies common Jenkins failures, highlights recurring messages, suggests possible root causes, and generates actionable reports.
-
-
-
-It helps DevOps engineers investigate pipeline failures more efficiently.
+*Note: Automated root causes and corrective actions are suggestions. They should be verified against the actual build logs and system evidence.*
