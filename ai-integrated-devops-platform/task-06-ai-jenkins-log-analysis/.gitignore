@@ -1,0 +1,16 @@
+
+# Python virtual environment
+.venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Downloaded Jenkins console logs
+logs/build-*.log
+
+# Environment and secret files
+.env
+.env.*
+!.env.example

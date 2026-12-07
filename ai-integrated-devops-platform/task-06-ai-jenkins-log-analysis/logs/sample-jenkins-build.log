@@ -1,0 +1,6 @@
+﻿[ERROR] Maven test failed: Tests run: 5, Failures: 2
+[ERROR] Docker push failed: unauthorized: incorrect username or password
+[ERROR] Maven test failed: Tests run: 5, Failures: 2
+[ERROR] Kubernetes rollout failed: deployment exceeded its progress deadline
+[ERROR] Docker push failed: unauthorized: incorrect username or password
+[ERROR] Kubernetes rollout failed: deployment exceeded its progress deadline
